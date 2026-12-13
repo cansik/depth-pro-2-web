@@ -24,8 +24,10 @@ Archive contents, camera metadata, depth encoding and the equations for reconstr
 
 ## Credits and license
 
-This independent project uses a [community ONNX export](https://huggingface.co/cansik/depthpro2-onnx) of Depth Pro 2 Small.
-[Apple’s model license](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL)
-limits use of the model to non-commercial scientific research and academic development.
+The viewer and export scripts are licensed under the [MIT License](LICENSE).
+
+Depth Pro 2 Small and its [community ONNX export](https://huggingface.co/cansik/depthpro2-onnx)
+are subject to [Apple’s separate model license](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL),
+which limits their use to non-commercial scientific research and academic development.
 
 Example and screenshot based on [Tram in Lisbon](https://commons.wikimedia.org/wiki/File:Tram_in_Lisbon_%28Unsplash%29.jpg) by Robert Kalinagil/Gunnarson ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
