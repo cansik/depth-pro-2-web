@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { adjustedDepth, DEFAULT_ADJUSTMENTS, perspectiveDistance, perspectiveHeight } from '../src/adjustments.ts';
+import { adjustedDepth, DEFAULT_ADJUSTMENTS, introDollyOffset, perspectiveDistance, perspectiveHeight } from '../src/adjustments.ts';
 
 test('depth strength keeps the nearest surface fixed and scales the relief behind it', () => {
   const nearest = 4;
@@ -18,4 +18,19 @@ test('projection changes match the vertical span at the orbit target', () => {
     assert.ok(Math.abs(perspectiveDistance(span, fov) - distance) < 1e-12);
     assert.ok(Math.abs(perspectiveDistance(span / 2, fov) - distance / 2) < 1e-12);
   }
+});
+
+test('the intro dolly moves forward to the source camera and stops there', () => {
+  const offset = (ms: number) => introDollyOffset(2, 3, ms);
+  assert.ok(offset(0) > 0);
+  for (let ms = 20; ms <= 700; ms += 20) {
+    assert.ok(offset(ms) < offset(ms - 20));
+  }
+  assert.equal(offset(700), 0);
+  assert.equal(offset(1000), 0);
+});
+
+test('the intro scales with scene depth and limits movement near the camera', () => {
+  assert.equal(introDollyOffset(20, 30, 0), 10 * introDollyOffset(2, 3, 0));
+  assert.equal(introDollyOffset(1, 100, 0), 0.2);
 });

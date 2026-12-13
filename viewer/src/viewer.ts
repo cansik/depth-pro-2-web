@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
-  adjustedDepth, DEFAULT_ADJUSTMENTS, perspectiveDistance, perspectiveHeight, type Adjustments,
+  adjustedDepth, DEFAULT_ADJUSTMENTS, introDollyOffset, perspectiveDistance, perspectiveHeight, type Adjustments,
 } from './adjustments.ts';
 import { DepthAppearance } from './depth-appearance.ts';
 import type { Dataset } from './import.worker.ts';
@@ -31,6 +31,8 @@ export class Viewer extends EventTarget {
   private autoFov = 45;
   private autoPointSize = 1.25;
   private frame = 0;
+  private intro?: { start?: number };
+  private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private pickPositions?: { data: Dataset; strength: number; positions: Float32Array };
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -43,7 +45,12 @@ export class Viewer extends EventTarget {
     this.controls = new OrbitControls<PerspectiveCamera | OrthographicCamera>(this.perspective, canvas);
     this.controls.enabled = false;
     this.controls.listenToKeyEvents(canvas);
-    this.controls.addEventListener('change', () => this.render());
+    this.controls.addEventListener('start', () => { this.intro = undefined; });
+    this.controls.addEventListener('change', () => {
+      // Keyboard navigation can change the camera without a start event.
+      this.intro = undefined;
+      this.render();
+    });
     new ResizeObserver(() => this.resize()).observe(canvas);
     canvas.addEventListener('webglcontextrestored', () => this.render());
     this.resize();
@@ -108,6 +115,7 @@ export class Viewer extends EventTarget {
     this.controls.enabled = true;
     this.resize();
     this.resetAll();
+    if (!this.reducedMotion.matches) this.intro = {};
   }
 
   setMode(mode: ViewMode) {
@@ -154,6 +162,7 @@ export class Viewer extends EventTarget {
 
   setAdjustment<Key extends keyof Adjustments>(key: Key, value: Adjustments[Key]) {
     if (!this.current || this.settings[key] === value) return;
+    this.intro = undefined;
     const previous = this.settings;
     const { minDepth, medianDepth } = this.current.data;
     this.settings = { ...previous, [key]: value };
@@ -184,6 +193,7 @@ export class Viewer extends EventTarget {
 
   reset() {
     if (!this.current) return;
+    this.intro = undefined;
     const { minDepth, medianDepth } = this.current.data;
     const pivot = adjustedDepth(medianDepth, minDepth, this.settings.depthStrength);
     this.controls.object.position.set(0, 0, 0);
@@ -275,8 +285,16 @@ export class Viewer extends EventTarget {
 
   private render() {
     if (this.frame) return;
-    this.frame = requestAnimationFrame(() => {
+    this.frame = requestAnimationFrame((now) => {
       this.frame = 0;
+      if (this.intro && this.current) {
+        this.intro.start ??= now;
+        const { minDepth, medianDepth } = this.current.data;
+        const offset = this.reducedMotion.matches ? 0 : introDollyOffset(minDepth, medianDepth, now - this.intro.start);
+        this.perspective.position.z = offset;
+        if (offset > 0) this.render();
+        else this.intro = undefined;
+      }
       this.renderer.render(this.scene, this.controls.object);
       this.dispatchEvent(new Event('viewrender'));
     });
