@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Depth Pro 2
+/.viewer-certs/
+/out/
+/checkpoints/
+*.pt
+*.onnx
+*.onnx.data
+*.rgbd
+.DS_Store

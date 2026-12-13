@@ -1,0 +1,15 @@
+[project]
+name = "depth-pro-2-web"
+version = "0.1.0"
+description = "RGB-D and ONNX exports for Depth Pro 2 Web"
+requires-python = ">=3.11"
+dependencies = ["click", "depth-pro-2", "numpy", "pillow", "torch"]
+
+[project.optional-dependencies]
+onnx = ["onnx>=1.18", "onnxruntime>=1.22", "onnxscript>=0.5", "torch>=2.9"]
+
+[tool.uv.sources]
+depth-pro-2 = { path = "upstream/ml-depth-pro-2", editable = true }
+
+[tool.ruff]
+line-length = 100
