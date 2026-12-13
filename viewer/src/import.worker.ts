@@ -25,7 +25,7 @@ export interface Dataset {
   rows: number;
 }
 
-export type ImportStatus = { error: string }
+export type ImportStatus = { error: string; retryable?: boolean }
   | { progress: { message: string; fraction?: number } };
 export type ImportResult = { dataset: Dataset; file: File } | ImportStatus;
 

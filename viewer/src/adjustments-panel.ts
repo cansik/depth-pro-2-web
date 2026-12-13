@@ -21,7 +21,7 @@ function formatDepth(depth: number) {
 }
 
 type RangeKey = 'pointSize' | 'depthStrength' | 'fov';
-type ChoiceKey = 'color' | 'colormap' | 'projection';
+type ChoiceKey = 'colormap' | 'projection';
 
 export class AdjustmentsPanel {
   private readonly trigger = element<HTMLButtonElement>('adjust');
@@ -29,6 +29,8 @@ export class AdjustmentsPanel {
   private readonly pointField = element('point-size-field');
   private readonly colormapField = element('colormap-field');
   private readonly fovField = element('fov-field');
+  private readonly depthToggle = element('depth');
+  private readonly legend = element('depth-legend');
   private readonly depthRamp = element('depth-ramp');
   private readonly near = element('depth-near');
   private readonly far = element('depth-far');
@@ -52,7 +54,17 @@ export class AdjustmentsPanel {
       const inDialog = event.target instanceof Element && event.target.closest('dialog');
       if (event.key === 'Escape' && !this.panel.hidden && !inDialog) this.close();
     });
+    this.depthToggle.addEventListener('click', () => {
+      const enable = viewer.adjustments.color !== 'depth';
+      viewer.setAdjustment('color', enable ? 'depth' : 'rgb');
+      if (enable && !this.panel.hidden) this.colormapField.scrollIntoView({ block: 'nearest' });
+    });
     element('reset-all').addEventListener('click', () => viewer.resetAll());
+    for (const section of this.panel.querySelectorAll('details')) {
+      section.addEventListener('toggle', () => {
+        if (section.open) section.scrollIntoView({ block: 'nearest' });
+      });
+    }
     for (const reset of this.resetButtons) {
       const key = reset.dataset.resetAdjustment as keyof Adjustments;
       reset.addEventListener('click', () => {
@@ -87,7 +99,6 @@ export class AdjustmentsPanel {
     element('source-field-of-view').textContent = `${number(sourceFov(width, cx, fx))}° / ${number(sourceFov(height, cy, fy))}°`;
     element('source-focal-length-method').textContent = focalLengthSource === 'estimated' ? 'Model estimate'
       : focalLengthSource === 'exif' ? 'EXIF' : 'Unspecified';
-    this.panel.querySelector<HTMLElement>('.source-camera')!.hidden = false;
   }
 
   dismissForCanvas(canvas: HTMLCanvasElement) {
@@ -124,7 +135,10 @@ export class AdjustmentsPanel {
     const depthRange = this.viewer.depthRange;
     for (const choice of this.choices) choice.checked = choice.value === settings[choice.name as ChoiceKey];
     this.fovField.hidden = settings.projection !== 'perspective';
-    this.colormapField.hidden = settings.color !== 'depth';
+    const depth = settings.color === 'depth';
+    this.depthToggle.setAttribute('aria-pressed', String(depth));
+    this.colormapField.hidden = !depth;
+    this.legend.hidden = !depth || !depthRange;
 
     const size = this.viewer.effectivePointSize;
     const fov = this.viewer.effectiveFov;
@@ -136,7 +150,7 @@ export class AdjustmentsPanel {
       const key = reset.dataset.resetAdjustment as keyof Adjustments;
       reset.disabled = settings[key] === DEFAULT_ADJUSTMENTS[key];
     }
-    if (settings.color === 'depth' && depthRange) {
+    if (depth && depthRange) {
       this.depthRamp.style.backgroundImage = paletteGradient(settings.colormap);
       this.near.textContent = formatDepth(depthRange.minDepth);
       this.far.textContent = formatDepth(depthRange.maxDepth);

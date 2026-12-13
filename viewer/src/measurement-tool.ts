@@ -19,6 +19,7 @@ export class MeasurementTool {
   private readonly line = element<SVGLineElement>('measurement-line');
   private readonly cameraMode = element<HTMLButtonElement>('measure-camera');
   private readonly pointsMode = element<HTMLButtonElement>('measure-points');
+  private readonly undoButton = element<HTMLButtonElement>('undo-measurement');
   private readonly clearButton = element<HTMLButtonElement>('clear-measurement');
   private readonly result = element<HTMLOutputElement>('measurement-result');
   private mode: MeasurementMode = 'points';
@@ -44,6 +45,15 @@ export class MeasurementTool {
     });
     this.cameraMode.addEventListener('click', () => this.setMode('camera'));
     this.pointsMode.addEventListener('click', () => this.setMode('points'));
+    element('close-measurement').addEventListener('click', () => {
+      this.close();
+      this.trigger.focus({ preventScroll: true });
+    });
+    this.undoButton.addEventListener('click', () => {
+      this.second = undefined;
+      this.update();
+      this.canvas.focus({ preventScroll: true });
+    });
     this.clearButton.addEventListener('click', () => {
       this.reset();
       this.canvas.focus({ preventScroll: true });
@@ -114,7 +124,7 @@ export class MeasurementTool {
   private pick(x: number, y: number, radius: number) {
     const hit = this.viewer.pickSurface(x, y, radius);
     if (!hit) {
-      this.result.textContent = 'No surface here. Pick a point on the scene.';
+      if (!this.first) this.result.textContent = 'Pick a point on the photo.';
       return;
     }
     if (this.mode === 'points' && this.first && !this.second) this.second = hit;
@@ -126,11 +136,12 @@ export class MeasurementTool {
   }
 
   private update() {
+    this.undoButton.hidden = !this.second;
     this.clearButton.disabled = !this.first;
     if (this.first && (this.mode === 'camera' || this.second)) {
       const distance = distanceFormat.format(this.viewer.measure(this.first, this.second));
-      this.result.textContent = this.mode === 'camera' ? `≈ ${distance} m from the source camera`
-        : `≈ ${distance} m between A and B`;
+      this.result.textContent = this.mode === 'camera' ? `≈ ${distance} m from camera`
+        : `≈ ${distance} m`;
     } else {
       this.result.textContent = this.mode === 'camera' ? 'Pick a point on the scene.'
         : this.first ? 'Pick the second point.' : 'Pick the first point.';

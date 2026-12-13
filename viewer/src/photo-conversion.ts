@@ -1,7 +1,7 @@
 import { env, InferenceSession, Tensor } from 'onnxruntime-web/webgpu';
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import wasmModuleUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
-import { loadDepthModel, type ReportProgress } from './model-cache.ts';
+import { loadDepthModel, PhotoModelError, type ReportProgress } from './model-cache.ts';
 import { getWebGpuAdapter } from './photo-backend.ts';
 import { fitPhoto, type PhotoQuality } from './photo-quality.ts';
 import { encodeRgbPng } from './rgb-png.ts';
@@ -42,7 +42,7 @@ async function inferPhoto(image: Tensor, report: ReportProgress) {
   } catch (error) {
     if (error instanceof ImportError) throw error;
     console.error('Depth inference failed.', error);
-    throw new ImportError(adapter
+    throw new PhotoModelError(adapter
       ? 'WebGPU inference failed. Try a lower depth quality.'
       : 'Depth estimation failed. Try a smaller photo or a lower depth quality.');
   }

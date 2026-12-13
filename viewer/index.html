@@ -12,6 +12,9 @@
       <symbol id="reset-setting-icon" viewBox="0 0 16 16">
         <path d="M3.3 6.4a5 5 0 1 1 .7 5.4M3.2 2.7v3.8h3.9" />
       </symbol>
+      <symbol id="folder-icon" viewBox="0 0 16 16">
+        <path d="M1.5 12.8V3.3a1 1 0 0 1 1-1H6l1.7 2H13a1 1 0 0 1 1 1v1.5M1.5 13.4l1.7-6.6h12l-1.7 6.6z" />
+      </symbol>
     </svg>
     <main id="viewport" aria-label="RGB-D viewer">
       <canvas id="scene" aria-label="3D photo view" tabindex="-1"></canvas>
@@ -22,24 +25,33 @@
           <span id="dimensions" class="dimensions" hidden></span>
         </div>
         <nav class="top-actions" aria-label="Viewer actions">
-          <button id="open" class="text-action" type="button" aria-label="Open file" hidden>
-            Open
-            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9m-4.5-4.5h9" /></svg>
+          <button id="open" class="text-action" type="button" aria-label="Open file" title="Open file" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#folder-icon" /></svg>
+            <span>Open</span>
           </button>
           <a id="download" class="text-action" aria-label="Download RGB-D" title="Download RGB-D" download hidden>
-            <span class="download-label">Download</span>
             <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7m-3-3 3 3 3-3M3 11v2.5h10V11" /></svg>
+            <span>Download</span>
           </a>
-          <button id="adjust" class="text-action" type="button" aria-controls="adjustments" aria-expanded="false" hidden>
-            Adjust
+          <button id="adjust" class="text-action" type="button" aria-controls="adjustments" aria-expanded="false" aria-label="Adjust" title="Adjust" hidden>
             <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11m-11 7h11M6 2.5v4m4 3v4" /></svg>
+            <span>Adjust</span>
           </button>
           <button id="measure" class="text-action" type="button" aria-label="Measure" title="Measure" aria-controls="measurement" aria-pressed="false" hidden>
-            <span class="measure-label">Measure</span>
             <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m2 10.5 8.5-8.5 3.5 3.5-8.5 8.5zM5 7.5l1.4 1.4m.9-3.8 1.4 1.4m1-3.8 1.4 1.4" /></svg>
+            <span>Measure</span>
           </button>
         </nav>
       </header>
+
+      <div id="depth-legend" class="depth-legend" hidden role="group" aria-label="Logarithmic source depth scale">
+        <div id="depth-ramp" class="depth-ramp" aria-hidden="true"></div>
+        <div class="depth-endpoints">
+          <span id="depth-near"></span>
+          <span>Log depth</span>
+          <span id="depth-far"></span>
+        </div>
+      </div>
 
       <aside id="adjustments" class="adjustments" aria-labelledby="adjustments-title" hidden>
         <header class="adjustments-header">
@@ -69,18 +81,8 @@
             </div>
           </fieldset>
 
-          <fieldset class="adjustment-section" aria-label="Color">
+          <fieldset class="adjustment-section" aria-label="Depth colors" id="colormap-field" hidden>
             <div class="adjustment-field choice-field">
-              <span id="color-mode-label">Color</span>
-              <div class="choice-strip" role="radiogroup" aria-labelledby="color-mode-label">
-                <label><input type="radio" name="color" value="rgb" checked /><span>Original RGB</span></label>
-                <label><input type="radio" name="color" value="depth" /><span>Depth</span></label>
-              </div>
-              <button class="inspector-icon-button" type="button" data-reset-adjustment="color" aria-label="Reset color mode" title="Reset color mode" disabled>
-                <svg class="icon" aria-hidden="true"><use href="#reset-setting-icon" /></svg>
-              </button>
-            </div>
-            <div class="adjustment-field choice-field" id="colormap-field" hidden>
               <span id="colormap-label">Colormap</span>
               <div class="choice-strip" role="radiogroup" aria-labelledby="colormap-label">
                 <label><input type="radio" name="colormap" value="viridis" checked /><span>Viridis</span></label>
@@ -90,20 +92,13 @@
               <button class="inspector-icon-button" type="button" data-reset-adjustment="colormap" aria-label="Reset colormap" title="Reset colormap" disabled>
                 <svg class="icon" aria-hidden="true"><use href="#reset-setting-icon" /></svg>
               </button>
-              <div class="depth-legend" role="group" aria-label="Logarithmic source depth scale">
-                <div id="depth-ramp" class="depth-ramp" aria-hidden="true"></div>
-                <div class="depth-endpoints">
-                  <span id="depth-near"></span>
-                  <span>Log depth</span>
-                  <span id="depth-far"></span>
-                </div>
-              </div>
             </div>
           </fieldset>
 
-          <fieldset class="adjustment-section" aria-label="Camera">
+          <details class="adjustment-section">
+            <summary>Camera</summary>
             <div class="adjustment-field choice-field">
-              <span>Camera</span>
+              <span>Projection</span>
               <div class="choice-strip" role="radiogroup" aria-label="Projection">
                 <label><input type="radio" name="projection" value="perspective" checked /><span>Perspective</span></label>
                 <label><input type="radio" name="projection" value="orthographic" /><span>Orthographic</span></label>
@@ -120,26 +115,21 @@
                 <svg class="icon" aria-hidden="true"><use href="#reset-setting-icon" /></svg>
               </button>
             </div>
-          </fieldset>
-          <section class="source-camera" aria-labelledby="source-camera-title" hidden>
-            <h3 id="source-camera-title">Source camera</h3>
+          </details>
+          <details class="adjustment-section source-camera">
+            <summary>Source details</summary>
             <dl>
+              <dt>Depth resolution</dt><dd id="depth-resolution"></dd>
               <dt>Focal length (x / y)</dt><dd id="source-focal-length"></dd>
               <dt>Principal point (x / y)</dt><dd id="source-principal-point"></dd>
               <dt>Field of view (H / V)</dt><dd id="source-field-of-view"></dd>
               <dt>Focal length source</dt><dd id="source-focal-length-method"></dd>
             </dl>
-          </section>
+          </details>
         </div>
         <footer class="adjustments-footer">
-          <div class="reprocess-row">
-            <span id="depth-resolution"></span>
-            <button id="reprocess" class="quiet-button" type="button">Reprocess photo…</button>
-          </div>
-          <div class="adjustments-reset-actions">
-            <button id="reset" class="quiet-button" type="button">Reset view</button>
-            <button id="reset-all" class="quiet-button" type="button">Reset all</button>
-          </div>
+          <button id="reset-all" class="quiet-button" type="button">Reset all</button>
+          <button id="reprocess" class="quiet-button" type="button">Reprocess photo…</button>
         </footer>
       </aside>
 
@@ -150,8 +140,8 @@
           <p id="photo-quality-filename" class="photo-quality-filename"></p>
           <fieldset aria-label="Resolution" aria-describedby="photo-quality-hint">
             <label><input type="radio" name="quality" value="fast" /><span>Fast</span><small data-quality-limit="fast"></small></label>
-            <label><input type="radio" name="quality" value="normal" checked /><span>Normal</span><small data-quality-limit="normal"></small></label>
-            <label><input type="radio" name="quality" value="quality" /><span>Quality</span><small data-quality-limit="quality"></small></label>
+            <label><input type="radio" name="quality" value="normal" checked /><span>Balanced</span><small data-quality-limit="normal"></small></label>
+            <label><input type="radio" name="quality" value="quality" /><span>High detail</span><small data-quality-limit="quality"></small></label>
           </fieldset>
           <p id="photo-quality-hint" class="photo-quality-hint">Your photo stays on this device. The model is downloaded on first use.<br /><a href="https://github.com/apple-aiml-research/ml-depth-pro-2/blob/aa389cbb0b74341664ed663a0966c859905cd6c0/LICENSE_MODEL" target="_blank" rel="noopener noreferrer">Research use only</a></p>
           <div class="photo-quality-actions">
@@ -162,7 +152,14 @@
       </dialog>
       <section id="empty" class="empty" aria-labelledby="empty-title">
         <h1 id="empty-title">Open a photo or RGB-D file</h1>
-        <button id="open-empty" class="primary" type="button">Choose file</button>
+        <p><span class="mouse-hint">Drop a file anywhere. </span>Photos stay on this device.</p>
+        <div class="empty-actions">
+          <button id="open-empty" class="primary" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#folder-icon" /></svg>
+            Choose file
+          </button>
+          <button id="example" type="button">Open example</button>
+        </div>
       </section>
 
       <div id="drop-target" class="drop-target" aria-hidden="true">
@@ -180,9 +177,15 @@
             <button id="measure-camera" type="button" aria-pressed="false">From camera</button>
             <button id="measure-points" type="button" aria-pressed="true">Between points</button>
           </div>
+          <button id="close-measurement" class="inspector-icon-button" aria-label="Close measurement" title="Close measurement" type="button">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7m0-7-7 7" /></svg>
+          </button>
+        </div>
+        <div class="measurement-readout">
+          <output id="measurement-result" class="measurement-result" aria-live="polite"></output>
+          <button id="undo-measurement" class="quiet-button" type="button" hidden>Undo</button>
           <button id="clear-measurement" class="quiet-button" type="button" disabled>Clear</button>
         </div>
-        <output id="measurement-result" class="measurement-result" aria-live="polite"></output>
       </section>
       <div id="status" class="status" hidden>
         <div class="status-line">
@@ -190,13 +193,27 @@
           <span id="status-percent" aria-hidden="true" hidden></span>
         </div>
         <progress id="status-progress" aria-label="File processing progress" max="1" hidden></progress>
+        <div class="status-actions">
+          <button id="retry" class="quiet-button" type="button" hidden>Try again…</button>
+          <button id="dismiss" class="quiet-button" type="button">Dismiss</button>
+        </div>
       </div>
 
       <footer class="bottom-bar">
-        <div id="tools" class="mode-switch" hidden role="group" aria-label="Display mode">
-          <button id="points" class="text-action" type="button" aria-pressed="true">Points</button>
-          <button id="mesh" class="text-action" type="button" aria-pressed="false">Mesh</button>
-          <span id="mesh-note" class="sr-only" hidden></span>
+        <div id="tools" hidden role="group" aria-label="View controls">
+          <div class="mode-switch" role="group" aria-label="Display mode">
+            <button id="points" class="text-action" type="button" aria-pressed="true">Points</button>
+            <button id="mesh" class="text-action" type="button" aria-pressed="false">Mesh</button>
+            <span id="mesh-note" class="sr-only" hidden></span>
+          </div>
+          <button id="depth" class="text-action" type="button" aria-pressed="false" title="Color by depth">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path d="M8 2.25a5.75 5.75 0 0 1 0 11.5Z" fill="currentColor"/></svg>
+            Depth
+          </button>
+          <button id="reset" class="text-action" type="button" title="Restore camera position">
+            <svg class="icon" aria-hidden="true"><use href="#reset-setting-icon" /></svg>
+            Reset view
+          </button>
         </div>
         <p class="gestures">
           <span class="mouse-hint">Drag to orbit · Scroll to zoom · Right-drag to pan</span>

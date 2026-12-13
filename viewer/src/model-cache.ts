@@ -1,5 +1,7 @@
 import { ImportError } from './rgbd.ts';
 
+export class PhotoModelError extends ImportError {}
+
 export type ReportProgress = (message: string, fraction?: number) => void;
 
 const modelUrl = 'https://huggingface.co/cansik/depthpro2-onnx/resolve/f51b2dad607af3fdd51a2df0a3995fe693a7659c/depthpro2-s-dynamic-fp16.onnx';
@@ -34,7 +36,7 @@ async function downloadModel(report: ReportProgress) {
     return model;
   } catch (error) {
     if (error instanceof ImportError) throw error;
-    throw new ImportError('The depth model could not be downloaded from Hugging Face. Check the connection and try again.');
+    throw new PhotoModelError('The depth model could not be downloaded from Hugging Face. Check the connection and try again.');
   }
 }
 

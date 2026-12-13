@@ -2,6 +2,7 @@ import { configure } from '@zip.js/zip.js';
 import wasmURI from '@zip.js/zip.js/dist/zip-module.wasm?url';
 import { isRgbdArchive } from './archive-file.ts';
 import type { ImportStatus } from './import.worker.ts';
+import { PhotoModelError } from './model-cache.ts';
 import type { PhotoQuality } from './photo-quality.ts';
 import { ImportError, readOriginalPhoto } from './rgbd.ts';
 import type { RgbdExport } from './rgbd-write.ts';
@@ -35,6 +36,7 @@ worker.addEventListener('message', async ({ data }: MessageEvent<PhotoRequest>) 
   } catch (error) {
     if (!(error instanceof ImportError)) console.error('Photo conversion failed.', error);
     worker.postMessage({
+      retryable: error instanceof PhotoModelError,
       error: error instanceof ImportError
         ? error.message
         : 'The photo could not be converted to RGB-D. Try a smaller photo or another browser.',

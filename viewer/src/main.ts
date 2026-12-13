@@ -12,6 +12,9 @@ const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
 const input = document.querySelector<HTMLInputElement>('#file-input')!;
 const open = document.querySelector<HTMLButtonElement>('#open')!;
 const openEmpty = document.querySelector<HTMLButtonElement>('#open-empty')!;
+const example = document.querySelector<HTMLButtonElement>('#example')!;
+const retry = document.querySelector<HTMLButtonElement>('#retry')!;
+const dismiss = document.querySelector<HTMLButtonElement>('#dismiss')!;
 const empty = document.querySelector<HTMLElement>('#empty')!;
 const status = document.querySelector<HTMLElement>('#status')!;
 const statusMessage = document.querySelector<HTMLElement>('#status-message')!;
@@ -51,6 +54,8 @@ let viewer: Viewer | undefined;
 let adjustments: AdjustmentsPanel | undefined;
 let measurement: MeasurementTool | undefined;
 let currentImport: Worker | undefined;
+let exampleRequest: AbortController | undefined;
+let retryPhoto: File | undefined;
 let pendingPhoto: File | undefined;
 let currentScene: { archive: File; sourceFilename?: string; quality?: PhotoQuality } | undefined;
 let dragDepth = 0;
@@ -60,12 +65,14 @@ for (const control of qualityInputs) {
   const limits = PHOTO_QUALITY[quality];
   const label = qualityDialog.querySelector<HTMLElement>(`[data-quality-limit="${quality}"]`)!;
   const edge = limits.maxEdge.toLocaleString();
-  const megapixels = (limits.maxPixels / 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 2 });
-  label.textContent = `${edge} px · ${megapixels} MP`;
+  label.textContent = `Up to ${edge} px`;
+  label.title = 'Maximum length of the longer side';
   control.checked = quality === defaultQuality;
 }
 
 function stopImport() {
+  exampleRequest?.abort();
+  exampleRequest = undefined;
   currentImport?.terminate();
   currentImport = undefined;
   reprocess.disabled = false;
@@ -74,6 +81,12 @@ function stopImport() {
 function setStatus(message: string, state: 'loading' | 'error' | 'notice' = 'notice', fraction?: number) {
   status.dataset.state = state;
   status.hidden = message === '';
+  empty.hidden = Boolean(currentScene) || !viewer || !status.hidden;
+  dismiss.hidden = !viewer;
+  const action = state === 'loading' ? 'Cancel' : 'Dismiss';
+  if (dismiss.textContent !== action) dismiss.textContent = action;
+  retry.hidden = state !== 'error' || !retryPhoto;
+  if (state === 'notice') retryPhoto = undefined;
   if (statusMessage.textContent !== message) statusMessage.textContent = message;
   statusProgress.hidden = state !== 'loading';
   statusPercent.hidden = fraction === undefined;
@@ -84,6 +97,34 @@ function setStatus(message: string, state: 'loading' | 'error' | 'notice' = 'not
     statusPercent.textContent = `${Math.round(fraction * 100)}%`;
   }
 }
+
+dismiss.addEventListener('click', () => {
+  stopImport();
+  setStatus('');
+  (currentScene ? open : openEmpty).focus();
+});
+retry.addEventListener('click', () => {
+  if (!retryPhoto) return;
+  const photo = retryPhoto;
+  openQualityDialog(photo, qualityFilename.textContent || photo.name, isRgbdArchive(photo));
+});
+
+example.addEventListener('click', async () => {
+  const request = new AbortController();
+  exampleRequest = request;
+  setStatus('Opening example…', 'loading');
+  dismiss.focus({ preventScroll: true });
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}Lisbon.rgbd`, { signal: request.signal });
+    if (!response.ok) throw new Error('Example unavailable');
+    const archive = await response.blob();
+    if (!request.signal.aborted) runImport(new File([archive], 'Lisbon.rgbd'));
+  } catch {
+    if (request.signal.aborted) return;
+    stopImport();
+    setStatus('Could not open the example. Check your connection and try again.', 'error');
+  }
+});
 
 function chooseMode(mode: ViewMode) {
   viewer?.setMode(mode);
@@ -108,7 +149,7 @@ function configureModes(hasMesh: boolean) {
 
 function showDataset(dataset: Dataset, file: File, quality?: PhotoQuality) {
   const { width, height } = dataset.manifest;
-  const focusOpen = document.activeElement === openEmpty;
+  const focusOpen = status.contains(document.activeElement);
   try {
     viewer!.setDataset(dataset);
   } catch {
@@ -126,7 +167,6 @@ function showDataset(dataset: Dataset, file: File, quality?: PhotoQuality) {
   measurement?.showTrigger();
   const hasMesh = dataset.texture !== null;
   configureModes(hasMesh);
-  empty.hidden = true;
   open.hidden = false;
   adjustments?.setSourceCamera(dataset.manifest);
   adjustments?.showTrigger();
@@ -167,6 +207,7 @@ function watchImport(worker: Worker, quality?: PhotoQuality) {
     }
     stopImport();
     if ('error' in data) {
+      if (!data.retryable) retryPhoto = undefined;
       setStatus(data.error, 'error');
       return;
     }
@@ -180,7 +221,9 @@ function watchImport(worker: Worker, quality?: PhotoQuality) {
 
 function importFiles(files: FileList) {
   if (!viewer || !files.length) return;
+  stopImport();
   if (files.length !== 1) {
+    retryPhoto = undefined;
     setStatus('Choose one photo or Depth Pro 2 .rgbd file.', 'error');
     return;
   }
@@ -197,6 +240,7 @@ function importFiles(files: FileList) {
 
 function openQualityDialog(file: File, name: string, reprocessing: boolean) {
   measurement?.close();
+  setStatus('');
   pendingPhoto = file;
   qualityFilename.textContent = name;
   qualityFilename.title = name;
@@ -231,7 +275,11 @@ reprocess.addEventListener('click', () => {
 function runImport(source: ImportRequest['source'], quality?: PhotoQuality) {
   if (!viewer) return;
   stopImport();
+  if (source instanceof File) retryPhoto = quality ? source : undefined;
+  adjustments?.dismissForCanvas(canvas);
+  measurement?.close();
   setStatus(source instanceof File ? `Opening ${source.name}…` : 'Building 3D view…', 'loading');
+  if (source instanceof File) dismiss.focus({ preventScroll: true });
   reprocess.disabled = true;
   try {
     if (source instanceof File && quality) {
@@ -264,7 +312,6 @@ function showDrop(active: boolean) {
 function onCanvasInteraction() {
   if (!viewport.classList.contains('has-scene')) return;
   viewport.classList.add('has-interacted');
-  adjustments?.dismissForCanvas(canvas);
 }
 
 viewport.addEventListener('dragenter', (event) => {
@@ -314,6 +361,5 @@ try {
     if (statusMessage.textContent === contextLost) setStatus('');
   });
 } catch {
-  empty.hidden = true;
   setStatus('WebGL 2 is unavailable. Try a browser with hardware acceleration enabled.', 'error');
 }

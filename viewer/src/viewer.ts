@@ -31,6 +31,7 @@ export class Viewer extends EventTarget {
   private autoFov = 45;
   private autoPointSize = 1.25;
   private frame = 0;
+  private resizePending = false;
   private intro?: { start?: number };
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private pickPositions?: { data: Dataset; strength: number; positions: Float32Array };
@@ -51,7 +52,11 @@ export class Viewer extends EventTarget {
       this.intro = undefined;
       this.render();
     });
-    new ResizeObserver(() => this.resize()).observe(canvas);
+    // Resizing clears WebGL. Resize and draw in the same frame when the inspector opens.
+    new ResizeObserver(() => {
+      this.resizePending = true;
+      this.render();
+    }).observe(canvas);
     canvas.addEventListener('webglcontextrestored', () => this.render());
     this.resize();
   }
@@ -262,6 +267,7 @@ export class Viewer extends EventTarget {
   }
 
   private resize() {
+    this.resizePending = false;
     const width = this.canvas.clientWidth;
     const height = this.canvas.clientHeight;
     if (!width || !height) return;
@@ -286,6 +292,7 @@ export class Viewer extends EventTarget {
   private render() {
     if (this.frame) return;
     this.frame = requestAnimationFrame((now) => {
+      if (this.resizePending) this.resize();
       this.frame = 0;
       if (this.intro && this.current) {
         this.intro.start ??= now;
