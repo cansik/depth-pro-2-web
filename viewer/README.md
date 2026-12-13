@@ -32,3 +32,9 @@ in the repository settings.
 
 For other static hosts, serve the entire `dist/` directory, including `assets/`.
 Serve JavaScript as `text/javascript` and WebAssembly as `application/wasm`.
+
+## Privacy contact
+
+Set the GitHub Actions repository variable `VITE_PRIVACY_EMAIL` to show a public email
+address in **Privacy & About** on the next deployment. Leave it unset to hide the contact
+section. For local development, set the same variable in `viewer/.env.local` and restart Vite.

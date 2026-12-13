@@ -33,6 +33,18 @@ const qualityInputs = Array.from(qualityDialog.querySelectorAll<HTMLInputElement
 const reprocess = document.querySelector<HTMLButtonElement>('#reprocess')!;
 const depthResolution = document.querySelector<HTMLElement>('#depth-resolution')!;
 
+const about = document.querySelector<HTMLDialogElement>('#about')!;
+document.querySelector('#open-about')!.addEventListener('click', () => about.showModal());
+
+const privacyEmail = import.meta.env.VITE_PRIVACY_EMAIL?.trim();
+if (privacyEmail) {
+  const contact = document.querySelector<HTMLElement>('#privacy-contact')!;
+  const link = contact.querySelector('a')!;
+  link.textContent = privacyEmail;
+  link.href = `mailto:${privacyEmail}`;
+  contact.hidden = false;
+}
+
 const touch = matchMedia('(pointer: coarse)');
 const defaultQuality: PhotoQuality = touch.matches ? 'fast' : 'normal';
 let viewer: Viewer | undefined;

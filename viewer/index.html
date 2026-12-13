@@ -153,7 +153,7 @@
             <label><input type="radio" name="quality" value="normal" checked /><span>Normal</span><small data-quality-limit="normal"></small></label>
             <label><input type="radio" name="quality" value="quality" /><span>Quality</span><small data-quality-limit="quality"></small></label>
           </fieldset>
-          <p id="photo-quality-hint" class="photo-quality-hint">Your photo stays on this device. The first conversion downloads Depth Pro 2 (97 MB) for <a href="https://github.com/apple-aiml-research/ml-depth-pro-2/blob/aa389cbb0b74341664ed663a0966c859905cd6c0/LICENSE_MODEL" target="_blank" rel="noopener noreferrer">research use only</a>.</p>
+          <p id="photo-quality-hint" class="photo-quality-hint">Your photo stays on this device. The model is downloaded on first use.<br /><a href="https://github.com/apple-aiml-research/ml-depth-pro-2/blob/aa389cbb0b74341664ed663a0966c859905cd6c0/LICENSE_MODEL" target="_blank" rel="noopener noreferrer">Research use only</a></p>
           <div class="photo-quality-actions">
             <button id="cancel-photo-quality" type="button" class="quiet-button">Cancel</button>
             <button id="generate-depth" type="submit" value="generate" class="primary">Generate depth</button>
@@ -192,8 +192,8 @@
         <progress id="status-progress" aria-label="File processing progress" max="1" hidden></progress>
       </div>
 
-      <div id="tools" class="bottom-bar" hidden>
-        <div class="mode-switch" role="group" aria-label="Display mode">
+      <footer class="bottom-bar">
+        <div id="tools" class="mode-switch" hidden role="group" aria-label="Display mode">
           <button id="points" class="text-action" type="button" aria-pressed="true">Points</button>
           <button id="mesh" class="text-action" type="button" aria-pressed="false">Mesh</button>
           <span id="mesh-note" class="sr-only" hidden></span>
@@ -202,7 +202,36 @@
           <span class="mouse-hint">Drag to orbit · Scroll to zoom · Right-drag to pan</span>
           <span class="touch-hint">Drag to orbit · Pinch to zoom</span>
         </p>
-      </div>
+        <button id="open-about" class="text-action" type="button" aria-haspopup="dialog" aria-controls="about">Privacy &amp; About</button>
+      </footer>
+
+      <dialog id="about" class="about" aria-labelledby="about-title" closedby="any">
+        <form method="dialog">
+          <h2 id="about-title">About Depth Pro 2 Web</h2>
+          <button class="inspector-icon-button" aria-label="Close" autofocus>
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7m0-7-7 7" /></svg>
+          </button>
+        </form>
+        <p>An independent <a href="https://github.com/cansik/depth-pro-2-web" target="_blank" rel="noopener noreferrer">web viewer</a>
+          based on <a href="https://github.com/apple-aiml-research/ml-depth-pro-2" target="_blank" rel="noopener noreferrer">Apple’s Depth Pro 2</a>.</p>
+
+        <h3>Privacy</h3>
+        <p>The viewer processes photos and depth data on your device. It never uploads your files and uses no analytics or tracking.</p>
+        <p><a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection" target="_blank" rel="noopener noreferrer">GitHub Pages</a>
+          hosts this site and logs IP addresses for security. Your browser downloads the model from
+          <a href="https://huggingface.co/privacy" target="_blank" rel="noopener noreferrer">Hugging Face</a>
+          and caches it locally when possible. Hugging Face may log your IP address during the download.</p>
+        <p>Exported <code>.rgbd</code> files include the original photo and its metadata, which may contain GPS coordinates.</p>
+
+        <h3>Model license</h3>
+        <p><a href="https://github.com/apple-aiml-research/ml-depth-pro-2/blob/aa389cbb0b74341664ed663a0966c859905cd6c0/LICENSE_MODEL" target="_blank" rel="noopener noreferrer">Apple’s model license</a>
+          limits use of Depth Pro 2 to non-commercial scientific research and academic development.</p>
+
+        <section id="privacy-contact" hidden>
+          <h3>Contact</h3>
+          <p><a></a></p>
+        </section>
+      </dialog>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

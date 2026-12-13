@@ -49,7 +49,7 @@ export class MeasurementTool {
       this.canvas.focus({ preventScroll: true });
     });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !this.panel.hidden) {
+      if (event.key === 'Escape' && !this.panel.hidden && !document.querySelector('dialog[open]')) {
         this.close();
         this.trigger.focus({ preventScroll: true });
       }
