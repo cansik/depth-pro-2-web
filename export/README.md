@@ -1,4 +1,4 @@
-# Export tools
+# RGB-D and ONNX exports
 
 Run these commands from the repository root with [uv](https://docs.astral.sh/uv/).
 Only the Python tools need the [Apple submodule](https://github.com/apple-aiml-research/ml-depth-pro-2).
