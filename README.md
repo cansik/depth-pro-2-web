@@ -4,9 +4,9 @@ Depth Pro 2 Web uses [Apple’s Depth Pro 2](https://github.com/apple-aiml-resea
 to estimate depth from a single photo in the browser. The viewer renders the result as a
 point cloud or mesh and can read and write `.rgbd` files. Photos stay on the device.
 
-[Web viewer](https://cansik.github.io/depth-pro-2-web/)
-
 [![Point cloud of a Lisbon tram in the web viewer](docs/viewer.jpg)](https://cansik.github.io/depth-pro-2-web/)
+
+*[Web viewer](https://cansik.github.io/depth-pro-2-web/)*
 
 ## Documentation
 
