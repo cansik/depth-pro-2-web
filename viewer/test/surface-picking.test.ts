@@ -25,3 +25,23 @@ test('a mesh hit maps from the adjusted triangle back to source depth', () => {
   assert.ok(markPosition(positions, hit).z < -3);
   assert.equal(pickMesh(displayed, points, { ...view, x: 2, y: 2 }), null);
 });
+
+test('point picking skips hidden samples and includes both source depth limits', () => {
+  const source = Float32Array.of(0, 0, -2, 0, 0, -4, 0, 0, -8);
+  const points = Uint32Array.of(0, 1, 2);
+  const flat = transformSurface(source, points, 2, 0);
+  const pick = (near: number, far: number) => pickCloud(flat, points, { ...view, slice: { source, near, far } }, 6);
+  assert.deepEqual(pick(4, 7)?.indices, [1]);
+  assert.deepEqual(pick(5, 8)?.indices, [2]);
+  assert.equal(pick(5, 7), null);
+});
+
+test('mesh clipping uses interpolated original depth and allows picks behind a clipped face', () => {
+  const source = Float32Array.of(-1, -1, -2, 2, -2, -4, 0, 2, -4, -3, -3, -6, 3, -3, -6, 0, 3, -6);
+  const triangles = Uint32Array.of(0, 1, 2, 3, 4, 5);
+  const flat = transformSurface(source, triangles, 2, 0);
+  const pick = (near: number, far: number) => pickMesh(flat, triangles, { ...view, slice: { source, near, far } });
+  assert.deepEqual(pick(3.4, 3.6)?.indices, [0, 1, 2]);
+  assert.deepEqual(pick(5, 7)?.indices, [3, 4, 5]);
+  assert.equal(pick(2, 3), null);
+});

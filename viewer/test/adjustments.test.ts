@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { adjustedDepth, DEFAULT_ADJUSTMENTS, introDollyOffset, perspectiveDistance, perspectiveHeight } from '../src/adjustments.ts';
+import { adjustedDepth, DEFAULT_ADJUSTMENTS, depthAt, depthFraction, introDollyOffset, perspectiveDistance, perspectiveHeight } from '../src/adjustments.ts';
 
 test('depth strength keeps the nearest surface fixed and scales the relief behind it', () => {
   const nearest = 4;
@@ -33,4 +33,15 @@ test('the intro dolly moves forward to the source camera and stops there', () =>
 test('the intro scales with scene depth and limits movement near the camera', () => {
   assert.equal(introDollyOffset(20, 30, 0), 10 * introDollyOffset(2, 3, 0));
   assert.equal(introDollyOffset(1, 100, 0), 0.2);
+});
+
+test('depth handles cover the source range and retain precision in the foreground', () => {
+  const min = 0.37, max = 3700;
+  assert.equal(depthAt(0, min, max), Math.fround(min));
+  assert.equal(depthAt(1, min, max), Math.fround(max));
+  assert.equal(depthAt(0.5, min, max), 37);
+  for (let step = 0; step <= 1000; step++) {
+    const meters = depthAt(step / 1000, min, max);
+    assert.equal(Math.round(depthFraction(meters, min, max) * 1000), step);
+  }
 });

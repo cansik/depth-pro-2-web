@@ -1,5 +1,5 @@
 import { DataTexture, LinearFilter, SRGBColorSpace, type Material } from 'three';
-import type { Colormap } from './adjustments.ts';
+import type { Colormap, DepthSlice } from './adjustments.ts';
 
 // Sampled uniformly from Matplotlib's Viridis and Turbo palettes.
 const palettes: Record<Colormap, number[]> = {
@@ -44,6 +44,8 @@ export class DepthAppearance {
     grayscale: makeTexture('grayscale'),
   };
   private readonly uniforms = {
+    rgbdClipNear: { value: 0 },
+    rgbdClipFar: { value: 0 },
     rgbdNearest: { value: 1 },
     rgbdStrength: { value: 1 },
     rgbdDepthColors: { value: false },
@@ -58,7 +60,9 @@ export class DepthAppearance {
     this.uniforms.rgbdLogSpan.value = Math.log2(far) - Math.log2(near);
   }
 
-  update(strength: number, depthColors: boolean, colormap: Colormap) {
+  update(strength: number, depthColors: boolean, colormap: Colormap, slice: DepthSlice | null) {
+    this.uniforms.rgbdClipNear.value = slice?.near ?? 0;
+    this.uniforms.rgbdClipFar.value = slice?.far ?? 0;
     this.uniforms.rgbdStrength.value = strength;
     this.uniforms.rgbdDepthColors.value = depthColors;
     this.uniforms.rgbdPalette.value = this.textures[colormap];
@@ -70,10 +74,12 @@ export class DepthAppearance {
       shader.vertexShader = `
         uniform float rgbdNearest;
         uniform float rgbdStrength;
+        varying float rgbdSourceDepth;
         varying float rgbdLogDepth;
         ${shader.vertexShader.replace('#include <begin_vertex>', `
           #include <begin_vertex>
           float sourceDepth = -position.z;
+          rgbdSourceDepth = sourceDepth;
           rgbdLogDepth = log2(sourceDepth);
           if (rgbdStrength != 1.0) {
             float depth = rgbdNearest + rgbdStrength * (sourceDepth - rgbdNearest);
@@ -82,13 +88,17 @@ export class DepthAppearance {
         `)}
       `;
       shader.fragmentShader = `
+        uniform float rgbdClipNear;
+        uniform float rgbdClipFar;
         uniform bool rgbdDepthColors;
         uniform float rgbdLogMin;
         uniform float rgbdLogSpan;
         uniform sampler2D rgbdPalette;
+        varying float rgbdSourceDepth;
         varying float rgbdLogDepth;
         ${shader.fragmentShader.replace('#include <color_fragment>', `
           #include <color_fragment>
+          if (rgbdClipFar > 0.0 && (rgbdSourceDepth < rgbdClipNear || rgbdSourceDepth > rgbdClipFar)) discard;
           if (rgbdDepthColors) {
             float t = rgbdLogSpan > 0.0
               ? clamp((rgbdLogDepth - rgbdLogMin) / rgbdLogSpan, 0.0, 1.0)

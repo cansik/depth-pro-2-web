@@ -1,7 +1,24 @@
 export type Projection = 'perspective' | 'orthographic';
 export type Colormap = 'viridis' | 'turbo' | 'grayscale';
 
+export interface DepthSlice {
+  near: number;
+  far: number;
+}
+
+// Map the handles logarithmically so distant backgrounds leave room for close detail.
+export function depthAt(fraction: number, min: number, max: number) {
+  return Math.fround(min * (max / min) ** fraction);
+}
+
+export function depthFraction(depth: number, min: number, max: number) {
+  if (depth <= Math.fround(min)) return 0;
+  if (depth >= Math.fround(max)) return 1;
+  return Math.log(depth / min) / Math.log(max / min);
+}
+
 export interface Adjustments {
+  depthSlice: DepthSlice | null;
   pointSize: number | null;
   projection: Projection;
   fov: number | null;
@@ -11,6 +28,7 @@ export interface Adjustments {
 }
 
 export const DEFAULT_ADJUSTMENTS: Readonly<Adjustments> = {
+  depthSlice: null,
   pointSize: null,
   projection: 'perspective',
   fov: null,

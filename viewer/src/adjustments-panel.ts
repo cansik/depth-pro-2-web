@@ -1,9 +1,10 @@
-import { DEFAULT_ADJUSTMENTS, type Adjustments } from './adjustments.ts';
+import { DEFAULT_ADJUSTMENTS, depthAt, depthFraction, type Adjustments } from './adjustments.ts';
 import { paletteGradient } from './depth-appearance.ts';
 import type { RgbdManifest } from './rgbd.ts';
 import type { Viewer, ViewMode } from './viewer.ts';
 
 const numberFormat = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 3 });
+const preciseFormat = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 });
 const scientificFormat = new Intl.NumberFormat(undefined, { notation: 'scientific', maximumSignificantDigits: 3 });
 const cameraFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 
@@ -26,6 +27,10 @@ type ChoiceKey = 'colormap' | 'projection';
 export class AdjustmentsPanel {
   private readonly trigger = element<HTMLButtonElement>('adjust');
   private readonly panel = element('adjustments');
+  private readonly sliceField = element('depth-range-field');
+  private readonly sliceValue = element<HTMLOutputElement>('depth-range-value');
+  private readonly sliceNear = element<HTMLInputElement>('slice-near');
+  private readonly sliceFar = element<HTMLInputElement>('slice-far');
   private readonly pointField = element('point-size-field');
   private readonly colormapField = element('colormap-field');
   private readonly fovField = element('fov-field');
@@ -65,10 +70,14 @@ export class AdjustmentsPanel {
         if (section.open) section.scrollIntoView({ block: 'nearest' });
       });
     }
+    for (const handle of [this.sliceNear, this.sliceFar]) {
+      handle.addEventListener('input', () => this.changeSlice(handle));
+    }
     for (const reset of this.resetButtons) {
       const key = reset.dataset.resetAdjustment as keyof Adjustments;
       reset.addEventListener('click', () => {
-        const input = key in this.ranges ? this.ranges[key as RangeKey]
+        const input = key === 'depthSlice' ? this.sliceNear
+          : key in this.ranges ? this.ranges[key as RangeKey]
           : Array.from(this.choices).find((choice) => choice.name === key && choice.value === DEFAULT_ADJUSTMENTS[key]);
         input?.focus({ preventScroll: true });
         viewer.setAdjustment(key, DEFAULT_ADJUSTMENTS[key]);
@@ -121,6 +130,43 @@ export class AdjustmentsPanel {
     this.trigger.setAttribute('aria-expanded', String(open));
   }
 
+  private changeSlice(handle: HTMLInputElement) {
+    const range = this.viewer.depthRange;
+    if (!range) return;
+    const { minDepth, maxDepth } = range;
+    const steps = Number(handle.max);
+    let start = this.sliceNear.valueAsNumber;
+    let end = this.sliceFar.valueAsNumber;
+    if (handle === this.sliceNear) start = Math.min(start, end - 1);
+    else end = Math.max(end, start + 1);
+    this.viewer.setAdjustment('depthSlice', start === 0 && end === steps ? null : {
+      near: depthAt(start / steps, minDepth, maxDepth),
+      far: depthAt(end / steps, minDepth, maxDepth),
+    });
+  }
+
+  private updateSlice(min: number, max: number) {
+    this.sliceField.hidden = Math.fround(max) <= Math.fround(min);
+    if (this.sliceField.hidden) return;
+    const slice = this.viewer.adjustments.depthSlice;
+    const near = slice?.near ?? min;
+    const far = slice?.far ?? max;
+    const steps = Number(this.sliceNear.max);
+    const start = Math.round(depthFraction(near, min, max) * steps);
+    const end = Math.round(depthFraction(far, min, max) * steps);
+    this.sliceNear.valueAsNumber = start;
+    this.sliceFar.valueAsNumber = end;
+    // A narrow slice can have two different limits that round to the same label.
+    const precise = formatDepth(near) === formatDepth(far);
+    const nearLabel = precise ? `${preciseFormat.format(near)} m` : formatDepth(near);
+    const farLabel = precise ? `${preciseFormat.format(far)} m` : formatDepth(far);
+    this.sliceNear.setAttribute('aria-valuetext', nearLabel);
+    this.sliceFar.setAttribute('aria-valuetext', farLabel);
+    this.sliceField.style.setProperty('--start', String(start / steps));
+    this.sliceField.style.setProperty('--end', String(end / steps));
+    this.sliceValue.value = `${nearLabel} – ${farLabel}`;
+  }
+
   private updateRange(key: RangeKey, value: number, description: string) {
     const range = this.ranges[key];
     range.value = String(value);
@@ -133,6 +179,7 @@ export class AdjustmentsPanel {
   private refresh() {
     const settings = this.viewer.adjustments;
     const depthRange = this.viewer.depthRange;
+    if (depthRange) this.updateSlice(depthRange.minDepth, depthRange.maxDepth);
     for (const choice of this.choices) choice.checked = choice.value === settings[choice.name as ChoiceKey];
     this.fovField.hidden = settings.projection !== 'perspective';
     const depth = settings.color === 'depth';

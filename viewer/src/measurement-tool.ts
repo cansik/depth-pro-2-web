@@ -35,6 +35,9 @@ export class MeasurementTool {
         return;
       }
       onOpen();
+      if ((this.first && !viewer.includesMark(this.first)) || (this.second && !viewer.includesMark(this.second))) {
+        this.reset();
+      }
       this.panel.hidden = false;
       this.overlay.removeAttribute('hidden');
       this.trigger.setAttribute('aria-pressed', 'true');

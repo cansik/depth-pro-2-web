@@ -136,10 +136,20 @@ export class Viewer extends EventTarget {
     if (!rect.width || !rect.height) return null;
     const camera = this.controls.object;
     camera.updateMatrixWorld();
-    const view = { x: clientX - rect.left, y: clientY - rect.top, width: rect.width, height: rect.height, camera };
     const { data, mesh } = this.current;
+    const view = {
+      x: clientX - rect.left, y: clientY - rect.top, width: rect.width, height: rect.height, camera,
+      slice: this.settings.depthSlice ? { ...this.settings.depthSlice, source: data.positions } : undefined,
+    };
     const displayed = this.displayedPositions(data);
     return mesh?.visible ? pickMesh(displayed, data.triangles, view) : pickCloud(displayed, data.points, view, radius);
+  }
+
+  includesMark(hit: SurfaceHit) {
+    const slice = this.settings.depthSlice;
+    if (!slice) return true;
+    const depth = -markPosition(this.current!.data.positions, hit).z;
+    return depth >= slice.near && depth <= slice.far;
   }
 
   measure(first: SurfaceHit, second?: SurfaceHit) {
@@ -257,8 +267,8 @@ export class Viewer extends EventTarget {
   private updateAppearance() {
     if (!this.current) return;
     this.current.points.material.size = this.effectivePointSize;
-    const { depthStrength, color, colormap } = this.settings;
-    this.depthAppearance.update(depthStrength, color === 'depth', colormap);
+    const { depthStrength, color, colormap, depthSlice } = this.settings;
+    this.depthAppearance.update(depthStrength, color === 'depth', colormap, depthSlice);
   }
 
   private adjustmentsChanged() {

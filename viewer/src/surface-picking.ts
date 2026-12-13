@@ -1,9 +1,16 @@
 import { OrthographicCamera, PerspectiveCamera, Raycaster, Triangle, Vector2, Vector3 } from 'three';
-import { adjustedDepth } from './adjustments.ts';
+import { adjustedDepth, type DepthSlice } from './adjustments.ts';
 
 export type ViewCamera = PerspectiveCamera | OrthographicCamera;
 export type SurfaceHit = { indices: number[]; weights: number[] };
-type CanvasPick = { x: number; y: number; width: number; height: number; camera: ViewCamera };
+interface CanvasPick {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  camera: ViewCamera;
+  slice?: DepthSlice & { source: Float32Array };
+}
 
 export function transformSurface(positions: Float32Array, points: Uint32Array,
   nearest: number, strength: number) {
@@ -36,6 +43,10 @@ export function pickCloud(positions: Float32Array, points: Uint32Array, view: Ca
   let depth = Infinity;
   let chosen: number | undefined;
   for (const index of points) {
+    if (view.slice) {
+      const sourceDepth = -view.slice.source[index * 3 + 2];
+      if (sourceDepth < view.slice.near || sourceDepth > view.slice.far) continue;
+    }
     projected.fromArray(positions, index * 3).project(camera);
     if (projected.z < -1 || projected.z > 1) continue;
     const dx = (projected.x + 1) * width / 2 - x;
@@ -56,9 +67,9 @@ export function pickMesh(positions: Float32Array, triangles: Uint32Array, view: 
   picker.setFromCamera(new Vector2(x * 2 / width - 1, 1 - y * 2 / height), camera);
   const ray = picker.ray;
   const a = new Vector3(), b = new Vector3(), c = new Vector3();
-  const point = new Vector3(), nearest = new Vector3(), cameraPoint = new Vector3();
+  const point = new Vector3(), weights = new Vector3(), cameraPoint = new Vector3();
   let distance = Infinity;
-  let face = -1;
+  let hit: SurfaceHit | null = null;
   for (let i = 0; i < triangles.length; i += 3) {
     a.fromArray(positions, triangles[i] * 3);
     b.fromArray(positions, triangles[i + 1] * 3);
@@ -67,15 +78,16 @@ export function pickMesh(positions: Float32Array, triangles: Uint32Array, view: 
     const depth = -cameraPoint.copy(point).applyMatrix4(camera.matrixWorldInverse).z;
     if (depth < camera.near || depth > camera.far) continue;
     const candidate = point.distanceToSquared(ray.origin);
-    if (candidate < distance) {
-      face = i;
-      distance = candidate;
-      nearest.copy(point);
+    if (candidate >= distance || !Triangle.getBarycoord(point, a, b, c, weights)) continue;
+    const indices = triangles.subarray(i, i + 3);
+    if (view.slice) {
+      // Match the shader's interpolated source depth, even on a flattened mesh.
+      const sourceDepth = -(weights.x * view.slice.source[indices[0] * 3 + 2]
+        + weights.y * view.slice.source[indices[1] * 3 + 2] + weights.z * view.slice.source[indices[2] * 3 + 2]);
+      if (sourceDepth < view.slice.near || sourceDepth > view.slice.far) continue;
     }
+    distance = candidate;
+    hit = { indices: Array.from(indices), weights: weights.toArray() };
   }
-  if (face < 0) return null;
-  const indices = Array.from(triangles.subarray(face, face + 3));
-  const weights = Triangle.getBarycoord(nearest, a.fromArray(positions, indices[0] * 3),
-    b.fromArray(positions, indices[1] * 3), c.fromArray(positions, indices[2] * 3), point);
-  return weights ? { indices, weights: weights.toArray() } : null;
+  return hit;
 }
